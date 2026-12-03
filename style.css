@@ -123,15 +123,17 @@ h3 { font-size: 1rem; margin: 0; }
 }
 
 
-.family-actions { flex: none; margin-top: 12px; }
+.family-actions, #family-controls { flex: none; margin-top: 12px; }
 .family-actions a { color: var(--green); }
-.family-actions summary, .family-actions button { cursor: pointer; min-height: 44px; }
-.family-actions summary { align-content: center; }
-.family-actions textarea { width: 100%; resize: vertical; }
-#copy-status:empty { margin: 0; }
-.layout:has(#publish-family[open]) #order { position: static; max-height: none; }
-#order-dialog:has(#publish-family[open]) { max-height: 85dvh; overflow: auto; }
-#order-dialog:has(#publish-family[open]) #order { max-height: none; }
-.family-view .layout { grid-template-columns: minmax(0, 640px); justify-content: center; }
-.family-view #order { position: static; max-height: none; }
-.family-view .order-actions, .family-view .mobile-order { display: none; }
+#family-controls button {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--green);
+  border-radius: 8px;
+  background: white;
+  color: var(--green);
+}
+#family-status { margin: 8px 0 0; }
+#family-status:empty { margin: 0; }
+#family-controls #save-family:not(:disabled) { background: var(--green); color: white; }

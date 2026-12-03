@@ -10,7 +10,14 @@ const priceText = (price) => `NT$${price.toLocaleString("zh-TW")}`;
 const storageKey = "foods-fule-order-v1";
 const options = new Map();
 const familyView = new URLSearchParams(location.search).get("order") === "family";
-const familyData = document.querySelector("#family-data");
+const familyEndpoint = "https://api.github.com/repos/jjlai63-png/foods-data/contents/family-order.json";
+const familyForm = document.querySelector("#connect-family");
+const familySave = document.querySelector("#save-family");
+const familyReload = document.querySelector("#reload-family");
+let familyToken = "";
+let familySha = "";
+let savedOrder = "";
+let syncBusy = false;
 const familyStatus = document.querySelector("#family-status");
 let selectedCategory = "全部";
 let quantities = new Map();
@@ -85,19 +92,20 @@ function renderOrder() {
       stepper.append(control);
     }
     row.append(detail);
-    if (!familyView) row.append(stepper);
+    row.append(stepper);
     row.append(element("span", "", priceText(subtotal)));
     rows.push(row);
   }
   orderLines.replaceChildren(...rows);
   const empty = document.querySelector("#empty");
-  if (!familyView) empty.hidden = quantities.size > 0;
+  empty.hidden = quantities.size > 0;
   clearButton.disabled = quantities.size === 0;
   document.querySelector("#total").textContent = priceText(total);
   document.querySelector("#mobile-total").textContent = priceText(total);
-  if (familyView) return;
-  familyData.value = JSON.stringify([...quantities], null, 2);
-  document.querySelector("#copy-status").textContent = "";
+  if (familyView) {
+    updateFamilyControls();
+    return;
+  }
   try {
     localStorage.setItem(storageKey, JSON.stringify([...quantities]));
   } catch {
@@ -168,46 +176,124 @@ clearButton.addEventListener("click", () => {
   renderOrder();
   document.querySelector("#order-title").focus();
 });
-async function loadFamilyOrder() {
-  document.body.classList.add("family-view");
-  document.querySelector("#menu-panel").hidden = true;
-  document.querySelector("#publish-family").hidden = true;
-  document.querySelector("#family-view-link").hidden = true;
-  document.querySelector("#personal-view-link").hidden = false;
-  document.querySelector("#order-title").textContent = "家庭點餐明細";
-  document.querySelector("#empty").hidden = true;
-  familyStatus.hidden = false;
-  familyStatus.textContent = "正在讀取家庭點餐…";
+function orderJSON() {
+  return JSON.stringify([...quantities]);
+}
+
+function updateFamilyControls() {
+  const editable = Boolean(familySha) && !syncBusy;
+  document.querySelector("#menu-panel").inert = !editable;
+  document.querySelector("#order-lines").inert = !editable;
+  clearButton.disabled = !editable || !quantities.size;
+  familySave.disabled = !editable || orderJSON() === savedOrder;
+  familyReload.disabled = !editable;
+  familyForm.querySelector("button").disabled = syncBusy;
+}
+
+async function familyRequest(token, method, data) {
+  const response = await fetch(method === "GET" ? familyEndpoint + "?ref=main" : familyEndpoint, {
+    method,
+    cache: "no-store",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: "Bearer " + token,
+      ...(data && { "Content-Type": "application/json" }),
+    },
+    body: data && JSON.stringify(data),
+  });
+  if (!response.ok) throw Object.assign(new Error("GitHub request failed"), { status: response.status });
+  return response.json();
+}
+
+async function loadFamilyOrder(token, preserveDraft = false) {
+  syncBusy = true;
+  updateFamilyControls();
+  familyStatus.textContent = "正在讀取 GitHub 點餐…";
   try {
-    const response = await fetch("./family-order.json", { cache: "no-cache" });
-    if (!response.ok) throw new Error("Unable to load family order");
-    quantities = validateOrder(await response.json());
+    const file = await familyRequest(token, "GET");
+    const bytes = Uint8Array.from(atob(file.content), (character) => character.charCodeAt(0));
+    const remoteOrder = validateOrder(JSON.parse(new TextDecoder().decode(bytes)));
+    familyToken = token;
+    if (!preserveDraft) {
+      quantities = remoteOrder;
+      familySha = file.sha;
+      savedOrder = orderJSON();
+    }
+    familyForm.hidden = true;
+    document.querySelector("#family-token").value = "";
+    document.querySelector("#family-edit-actions").hidden = false;
+    document.querySelector("#menu-panel").hidden = false;
+    familyStatus.textContent = preserveDraft
+      ? "已重新連線，未儲存的修改仍保留。"
+      : "已讀取家庭點餐。修改後請儲存到 GitHub。";
+    renderDishes();
     renderOrder();
-    familyStatus.hidden = quantities.size > 0;
-    familyStatus.textContent = quantities.size ? "" : "目前沒有已儲存的家庭點餐。";
-  } catch {
-    familyStatus.textContent = "讀取失敗，請重新整理再試一次。";
+  } catch (error) {
+    familyStatus.textContent = [401, 403, 404].includes(error.status)
+      ? "無法存取點餐資料，請確認權杖有效且有 foods-data 的 Contents 權限。"
+      : "讀取失敗，請再試一次。";
+    if (familySha && [401, 403, 404].includes(error.status)) familyForm.hidden = false;
+  } finally {
+    syncBusy = false;
+    updateFamilyControls();
   }
 }
 
-document.querySelector("#copy-family").addEventListener("click", async () => {
-  const status = document.querySelector("#copy-status");
-  try {
-    await navigator.clipboard.writeText(familyData.value);
-    status.textContent = "已複製，請到 GitHub 貼上並提交。";
-  } catch {
-    familyData.select();
-    status.textContent = "請手動複製選取的點餐資料。";
-  }
-});
-
 if (familyView) {
-  loadFamilyOrder();
+  document.querySelector("#family-controls").hidden = false;
+  document.querySelector("#menu-panel").hidden = true;
+  document.querySelector("#empty").hidden = true;
+  document.querySelector("#family-view-link").hidden = true;
+  document.querySelector("#personal-view-link").hidden = false;
+  document.querySelector("#order-title").textContent = "家庭點餐明細";
+
+  familyForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const token = document.querySelector("#family-token").value.trim();
+    if (token && !syncBusy) loadFamilyOrder(token, Boolean(familySha) && orderJSON() !== savedOrder);
+  });
+  familyReload.addEventListener("click", () => {
+    if (orderJSON() === savedOrder || confirm("要放棄本機未儲存的修改，讀取 GitHub 最新版嗎？")) {
+      loadFamilyOrder(familyToken);
+    }
+  });
+  familySave.addEventListener("click", async () => {
+    if (familySave.disabled) return;
+    const draft = orderJSON();
+    syncBusy = true;
+    updateFamilyControls();
+    familyStatus.textContent = "正在儲存到 GitHub…";
+    try {
+      const bytes = new TextEncoder().encode(draft + "\n");
+      const content = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+      const result = await familyRequest(familyToken, "PUT", {
+        message: "Update family dinner order",
+        branch: "main",
+        sha: familySha,
+        content,
+      });
+      familySha = result.content.sha;
+      savedOrder = draft;
+      familyStatus.textContent = "已儲存。家人可按「讀取最新版」查看。";
+    } catch (error) {
+      if ([409, 422].includes(error.status)) {
+        familyStatus.textContent = "GitHub 上的點餐可能已被更新。請確認目前的修改，再讀取最新版。";
+      } else if ([401, 403, 404].includes(error.status)) {
+        familyStatus.textContent = "儲存失敗，請確認權杖有 foods-data 的 Contents 寫入權限。";
+        familyForm.hidden = false;
+      } else {
+        familyStatus.textContent = "儲存失敗，點餐修改還在，可再試一次。";
+      }
+    } finally {
+      syncBusy = false;
+      updateFamilyControls();
+    }
+  });
+  updateFamilyControls();
 } else {
   renderDishes();
   renderOrder();
 }
-
 
 // Move the same order panel into the mobile dialog so quantities and focus stay in sync.
 const orderPanel = document.querySelector("#order");
@@ -216,7 +302,7 @@ const orderLink = document.querySelector(".mobile-order");
 const mobileLayout = matchMedia("(max-width: 760px)");
 const orderParent = orderPanel.parentElement;
 
-if (!familyView && typeof orderDialog.showModal === "function") {
+if (typeof orderDialog.showModal === "function") {
   orderLink.setAttribute("aria-haspopup", "dialog");
   orderLink.addEventListener("click", (event) => {
     event.preventDefault();
