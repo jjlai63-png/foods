@@ -21,6 +21,7 @@ h1 { margin: 4px 0 0; font-size: clamp(2rem, 7vw, 3.5rem); letter-spacing: .07em
 label { display: block; font-weight: 650; margin-bottom: 8px; }
 input, select { width: 100%; padding: 12px; border: 1px solid #a6aea3; border-radius: 8px; background: white; }
 .restaurant-field { margin-bottom: 14px; }
+.menu-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(112px, 32%); gap: 10px; }
 select {
   appearance: none;
   color: inherit;

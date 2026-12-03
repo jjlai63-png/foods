@@ -1,6 +1,7 @@
 "use strict";
 
 const search = document.querySelector("#search");
+const priceSort = document.querySelector("#price-sort");
 const categories = document.querySelector("#categories");
 const dishes = document.querySelector("#dishes");
 const orderLines = document.querySelector("#order-lines");
@@ -92,39 +93,46 @@ function renderOrder() {
 
 function renderDishes() {
   const query = search.value.trim().toLowerCase();
-  const sections = [];
-  for (const [category, entries] of Object.entries(menu)) {
-    if (selectedCategory !== "全部" && category !== selectedCategory) continue;
-    const section = element("section", "menu-group");
-    section.append(element("h2", "", category));
-    for (const [name, prices, note] of entries) {
-      if (!name.toLowerCase().includes(query)) continue;
-      const dish = element("article", "dish");
-      const description = element("div");
-      const title = element("h3", "", name);
-      const notes = note ? note.split("・") : [];
-      if (notes.includes("辣味")) {
-        const pepper = element("span", "spicy-icon", "🌶️");
-        pepper.setAttribute("role", "img");
-        pepper.setAttribute("aria-label", "辣味");
-        title.append(pepper);
-      }
-      description.append(title);
-      const otherNotes = notes.filter((label) => label !== "辣味").join("・");
-      if (otherNotes) description.append(element("p", "note", otherNotes));
-      const choices = element("div", "choices");
-      const variants = typeof prices === "number" ? [["", prices]] : Object.entries(prices);
-      for (const [size, price] of variants) {
-        const key = JSON.stringify([name, size]);
-        const priceLabel = size ? `${size} ${priceText(price)}` : priceText(price);
-        choices.append(button(`＋ ${priceLabel}`, () => changeQuantity(key, 1), `加入${name} ${priceLabel}`));
-      }
-      dish.append(description, choices);
-      section.append(dish);
-    }
-    if (section.childElementCount > 1) sections.push(section);
+  const entries = selectedCategory === "全部" ? Object.values(menu).flat() : menu[selectedCategory];
+  const matching = entries.filter(([name]) => name.toLowerCase().includes(query)).map(([name, prices, note]) => {
+    const variants = typeof prices === "number" ? [["", prices]] : Object.entries(prices);
+    const portionPrices = variants.filter(([size]) => !size.startsWith("加")).map(([, price]) => price);
+    return { name, note, variants, startingPrice: Math.min(...portionPrices) };
+  });
+  const direction = priceSort.value === "descending" ? -1 : 1;
+  matching.sort((first, second) => direction * (first.startingPrice - second.startingPrice));
+
+  if (!matching.length) {
+    dishes.replaceChildren(element("p", "", "找不到符合的菜色。"));
+    return;
   }
-  dishes.replaceChildren(...(sections.length ? sections : [element("p", "", "找不到符合的菜色。")]));
+
+  const section = element("section", "menu-group");
+  section.append(element("h2", "", selectedCategory === "全部" ? "全部菜色" : selectedCategory));
+  for (const { name, note, variants } of matching) {
+    const dish = element("article", "dish");
+    const description = element("div");
+    const title = element("h3", "", name);
+    const notes = note ? note.split("・") : [];
+    if (notes.includes("辣味")) {
+      const pepper = element("span", "spicy-icon", "🌶️");
+      pepper.setAttribute("role", "img");
+      pepper.setAttribute("aria-label", "辣味");
+      title.append(pepper);
+    }
+    description.append(title);
+    const otherNotes = notes.filter((label) => label !== "辣味").join("・");
+    if (otherNotes) description.append(element("p", "note", otherNotes));
+    const choices = element("div", "choices");
+    for (const [size, price] of variants) {
+      const key = JSON.stringify([name, size]);
+      const priceLabel = size ? `${size} ${priceText(price)}` : priceText(price);
+      choices.append(button(`＋ ${priceLabel}`, () => changeQuantity(key, 1), `加入${name} ${priceLabel}`));
+    }
+    dish.append(description, choices);
+    section.append(dish);
+  }
+  dishes.replaceChildren(section);
 }
 
 for (const category of ["全部", ...Object.keys(menu)]) {
@@ -140,6 +148,7 @@ for (const category of ["全部", ...Object.keys(menu)]) {
 }
 
 search.addEventListener("input", renderDishes);
+priceSort.addEventListener("change", renderDishes);
 clearButton.addEventListener("click", () => {
   quantities.clear();
   renderOrder();

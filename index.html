@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#242f28">
   <title>芬蘭之家晚餐系統</title>
-  <link rel="stylesheet" href="./style.css?v=pepper-1">
+  <link rel="stylesheet" href="./style.css?v=price-sort-1">
   <script src="./menu.js?v=pepper-1" defer></script>
-  <script src="./order.js?v=pepper-1" defer></script>
+  <script src="./order.js?v=price-sort-1" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -24,8 +24,19 @@
           <option value="fule" selected>福樂</option>
         </select>
       </div>
-      <label for="search">搜尋菜名</label>
-      <input id="search" type="search" placeholder="例如：雞、排骨、高麗菜">
+      <div class="menu-filters">
+        <div>
+          <label for="search">搜尋菜名</label>
+          <input id="search" type="search" placeholder="例如：雞、排骨、高麗菜">
+        </div>
+        <div>
+          <label for="price-sort">價格排序</label>
+          <select id="price-sort">
+            <option value="ascending" selected>低到高</option>
+            <option value="descending">高到低</option>
+          </select>
+        </div>
+      </div>
       <nav id="categories" aria-label="菜單分類"></nav>
       <div id="dishes"></div>
     </section>
