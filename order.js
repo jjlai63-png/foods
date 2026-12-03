@@ -9,6 +9,9 @@ const clearButton = document.querySelector("#clear");
 const priceText = (price) => `NT$${price.toLocaleString("zh-TW")}`;
 const storageKey = "foods-fule-order-v1";
 const options = new Map();
+const familyView = new URLSearchParams(location.search).get("order") === "family";
+const familyData = document.querySelector("#family-data");
+const familyStatus = document.querySelector("#family-status");
 let selectedCategory = "全部";
 let quantities = new Map();
 
@@ -36,12 +39,17 @@ for (const entries of Object.values(menu)) {
   }
 }
 
-try {
-  const saved = new Map(JSON.parse(localStorage.getItem(storageKey) || "[]"));
-  quantities = new Map([...saved].filter(([key, quantity]) =>
+function validateOrder(data) {
+  return new Map([...new Map(data)].filter(([key, quantity]) =>
     options.has(key) && Number.isSafeInteger(quantity) && quantity > 0));
-} catch {
-  // Ordering still works when browser storage is unavailable.
+}
+
+if (!familyView) {
+  try {
+    quantities = validateOrder(JSON.parse(localStorage.getItem(storageKey) || "[]"));
+  } catch {
+    // Ordering still works when browser storage is unavailable.
+  }
 }
 
 function changeQuantity(key, delta, focusAction) {
@@ -76,14 +84,20 @@ function renderOrder() {
       control.dataset.action = action;
       stepper.append(control);
     }
-    row.append(detail, stepper, element("span", "", priceText(subtotal)));
+    row.append(detail);
+    if (!familyView) row.append(stepper);
+    row.append(element("span", "", priceText(subtotal)));
     rows.push(row);
   }
   orderLines.replaceChildren(...rows);
-  document.querySelector("#empty").hidden = quantities.size > 0;
+  const empty = document.querySelector("#empty");
+  if (!familyView) empty.hidden = quantities.size > 0;
   clearButton.disabled = quantities.size === 0;
   document.querySelector("#total").textContent = priceText(total);
   document.querySelector("#mobile-total").textContent = priceText(total);
+  if (familyView) return;
+  familyData.value = JSON.stringify([...quantities], null, 2);
+  document.querySelector("#copy-status").textContent = "";
   try {
     localStorage.setItem(storageKey, JSON.stringify([...quantities]));
   } catch {
@@ -154,8 +168,45 @@ clearButton.addEventListener("click", () => {
   renderOrder();
   document.querySelector("#order-title").focus();
 });
-renderDishes();
-renderOrder();
+async function loadFamilyOrder() {
+  document.body.classList.add("family-view");
+  document.querySelector("#menu-panel").hidden = true;
+  document.querySelector("#publish-family").hidden = true;
+  document.querySelector("#family-view-link").hidden = true;
+  document.querySelector("#personal-view-link").hidden = false;
+  document.querySelector("#order-title").textContent = "家庭點餐明細";
+  document.querySelector("#empty").hidden = true;
+  familyStatus.hidden = false;
+  familyStatus.textContent = "正在讀取家庭點餐…";
+  try {
+    const response = await fetch("./family-order.json", { cache: "no-cache" });
+    if (!response.ok) throw new Error("Unable to load family order");
+    quantities = validateOrder(await response.json());
+    renderOrder();
+    familyStatus.hidden = quantities.size > 0;
+    familyStatus.textContent = quantities.size ? "" : "目前沒有已儲存的家庭點餐。";
+  } catch {
+    familyStatus.textContent = "讀取失敗，請重新整理再試一次。";
+  }
+}
+
+document.querySelector("#copy-family").addEventListener("click", async () => {
+  const status = document.querySelector("#copy-status");
+  try {
+    await navigator.clipboard.writeText(familyData.value);
+    status.textContent = "已複製，請到 GitHub 貼上並提交。";
+  } catch {
+    familyData.select();
+    status.textContent = "請手動複製選取的點餐資料。";
+  }
+});
+
+if (familyView) {
+  loadFamilyOrder();
+} else {
+  renderDishes();
+  renderOrder();
+}
 
 
 // Move the same order panel into the mobile dialog so quantities and focus stay in sync.
@@ -165,7 +216,7 @@ const orderLink = document.querySelector(".mobile-order");
 const mobileLayout = matchMedia("(max-width: 760px)");
 const orderParent = orderPanel.parentElement;
 
-if (typeof orderDialog.showModal === "function") {
+if (!familyView && typeof orderDialog.showModal === "function") {
   orderLink.setAttribute("aria-haspopup", "dialog");
   orderLink.addEventListener("click", (event) => {
     event.preventDefault();

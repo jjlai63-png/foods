@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#242f28">
   <title>芬蘭之家晚餐系統</title>
-  <link rel="stylesheet" href="./style.css?v=phone-1">
+  <link rel="stylesheet" href="./style.css?v=family-1">
   <script src="./menu.js?v=pepper-1" defer></script>
-  <script src="./order.js?v=price-sort-1" defer></script>
+  <script src="./order.js?v=family-1" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -17,7 +17,7 @@
     </div>
   </header>
   <main class="wrap layout">
-    <section aria-label="菜單">
+    <section id="menu-panel" aria-label="菜單">
       <div class="restaurant-field">
         <label for="restaurant">選擇餐廳</label>
         <select id="restaurant">
@@ -48,6 +48,7 @@
           <button id="close-order" type="button" autofocus>返回菜單</button>
         </div>
       </div>
+      <p id="family-status" role="status" hidden></p>
       <p id="empty">選擇菜色後，明細會顯示在這裡。</p>
       <ul id="order-lines"></ul>
       <div class="total"><span>合計</span><strong id="total" aria-live="polite">NT$0</strong></div>
@@ -55,6 +56,19 @@
         <span>電話訂餐</span>
         <span>03-563-0025</span>
       </a>
+      <div class="family-actions">
+        <a id="family-view-link" href="./?order=family">查看家庭點餐</a>
+        <a id="personal-view-link" href="./" hidden>返回自己的點餐</a>
+        <details id="publish-family">
+          <summary>儲存家庭點餐</summary>
+          <p>這份點餐會公開。複製下方資料，到 GitHub 取代檔案內容，再按 Commit changes。</p>
+          <label for="family-data">家庭點餐資料</label>
+          <textarea id="family-data" rows="4" readonly></textarea>
+          <button id="copy-family" type="button">複製資料</button>
+          <a href="https://github.com/jjlai63-png/foods/edit/main/family-order.json" target="_blank" rel="noopener">到 GitHub 編輯</a>
+          <p id="copy-status" role="status"></p>
+        </details>
+      </div>
     </aside>
   </main>
   <dialog id="order-dialog" aria-labelledby="order-title"></dialog>

@@ -8,7 +8,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
 :focus-visible { outline: 3px solid #ae6323; outline-offset: 3px; }
@@ -121,3 +121,17 @@ h3 { font-size: 1rem; margin: 0; }
   .dish { align-items: stretch; flex-direction: column; }
   .choices button { flex: 1; }
 }
+
+
+.family-actions { flex: none; margin-top: 12px; }
+.family-actions a { color: var(--green); }
+.family-actions summary, .family-actions button { cursor: pointer; min-height: 44px; }
+.family-actions summary { align-content: center; }
+.family-actions textarea { width: 100%; resize: vertical; }
+#copy-status:empty { margin: 0; }
+.layout:has(#publish-family[open]) #order { position: static; max-height: none; }
+#order-dialog:has(#publish-family[open]) { max-height: 85dvh; overflow: auto; }
+#order-dialog:has(#publish-family[open]) #order { max-height: none; }
+.family-view .layout { grid-template-columns: minmax(0, 640px); justify-content: center; }
+.family-view #order { position: static; max-height: none; }
+.family-view .order-actions, .family-view .mobile-order { display: none; }
