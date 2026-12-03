@@ -8,19 +8,27 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .45; }
 :focus-visible { outline: 3px solid #ae6323; outline-offset: 3px; }
 .wrap { width: min(1120px, calc(100% - 32px)); margin-inline: auto; }
 .masthead { background: #242f28; color: #fbf6e8; }
-.masthead-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 32px; }
-.masthead p { margin: 0; color: #eac495; letter-spacing: .15em; }
+.masthead-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-block: 32px; }
 h1 { margin: 4px 0 0; font-size: clamp(2rem, 7vw, 3.5rem); letter-spacing: .07em; }
 .masthead a { color: inherit; text-underline-offset: 4px; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 36%); align-items: start; gap: 28px; padding-block: 26px 56px; }
 label { display: block; font-weight: 650; margin-bottom: 8px; }
-input { width: 100%; padding: 12px; border: 1px solid #a6aea3; border-radius: 8px; background: white; }
+input, select { width: 100%; padding: 12px; border: 1px solid #a6aea3; border-radius: 8px; background: white; }
+.restaurant-field { margin-bottom: 14px; }
+select {
+  appearance: none;
+  color: inherit;
+  padding-inline-end: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%2330543e' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
 nav { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 14px 22px; }
 nav button, #clear { border: 1px solid #89978a; background: #fff; color: var(--green); border-radius: 20px; padding: 8px 13px; }
 nav button[aria-pressed="true"] { background: var(--green); color: white; border-color: var(--green); }
