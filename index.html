@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#242f28">
+  <title>福樂菜單｜點餐計費</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./menu.js" defer></script>
+  <script src="./order.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <div><p>點餐計費</p><h1>福樂菜單</h1></div>
+      <a href="./福樂菜單.jpg" target="_blank" rel="noopener">查看原始菜單</a>
+    </div>
+  </header>
+  <main class="wrap layout">
+    <section aria-label="菜單">
+      <label for="search">搜尋菜名</label>
+      <input id="search" type="search" placeholder="例如：雞、排骨、高麗菜">
+      <nav id="categories" aria-label="菜單分類"></nav>
+      <div id="dishes"></div>
+    </section>
+    <aside id="order" aria-labelledby="order-title">
+      <div class="order-heading">
+        <h2 id="order-title" tabindex="-1">點餐明細</h2>
+        <button id="clear" type="button" disabled>清空</button>
+      </div>
+      <p id="empty">選擇菜色後，明細會顯示在這裡。</p>
+      <ul id="order-lines"></ul>
+      <div class="total"><span>合計</span><strong id="total" aria-live="polite">NT$0</strong></div>
+    </aside>
+  </main>
+  <a class="mobile-order" href="#order"><span>查看明細</span><strong id="mobile-total">NT$0</strong></a>
+</body>
+</html>
