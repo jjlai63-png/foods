@@ -19,6 +19,8 @@ const familyPair = document.querySelector("#pair-family");
 const familyForget = document.querySelector("#forget-family");
 const familyQR = document.querySelector("#family-qr");
 const familyEditActions = document.querySelector("#family-edit-actions");
+const familyDeviceActions = document.querySelector("#family-device-actions");
+const familyPairStatus = document.querySelector("#pair-status");
 let familyToken = "";
 let familySha = "";
 let savedOrder = "";
@@ -234,6 +236,7 @@ async function loadFamilyOrder(token, preserveDraft = false) {
     familyForm.hidden = true;
     document.querySelector("#family-token").value = "";
     familyEditActions.hidden = false;
+    familyDeviceActions.hidden = false;
     document.querySelector("#menu-panel").hidden = false;
     familyStatus.textContent = preserveDraft
       ? "已重新連線，未儲存的修改仍保留。"
@@ -292,12 +295,13 @@ if (familyView) {
     }
   });
   familyPair.addEventListener("click", () => {
+    familyPairStatus.textContent = "";
     if (!familyQR.hidden) {
       removeFamilyQR();
       return;
     }
     if (!/^github_pat_[A-Za-z0-9_]+$/.test(familyToken)) {
-      familyStatus.textContent = "請使用只授權 foods-data 的 Fine-grained 權杖產生 QR Code。";
+      familyPairStatus.textContent = "請使用只授權 foods-data 的 Fine-grained 權杖產生 QR Code。";
       return;
     }
     const url = new URL(location.pathname, location.origin);
@@ -318,7 +322,7 @@ if (familyView) {
     try {
       localStorage.removeItem(familyTokenKey);
     } catch {
-      familyStatus.textContent = "無法清除瀏覽器儲存的連線。";
+      familyPairStatus.textContent = "無法清除瀏覽器儲存的連線。";
       return;
     }
     familyToken = "";
@@ -327,6 +331,7 @@ if (familyView) {
     quantities.clear();
     removeFamilyQR();
     familyEditActions.hidden = true;
+    familyDeviceActions.hidden = true;
     familyForm.hidden = false;
     document.querySelector("#menu-panel").hidden = true;
     renderOrder();
@@ -389,7 +394,6 @@ if (typeof orderDialog.showModal === "function") {
   });
   document.querySelector("#close-order").addEventListener("click", () => orderDialog.close());
   orderDialog.addEventListener("close", () => {
-    removeFamilyQR();
     orderParent.append(orderPanel);
     if (mobileLayout.matches) orderLink.focus({ preventScroll: true });
   });

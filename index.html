@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#242f28">
   <title>芬蘭之家晚餐系統</title>
-  <link rel="stylesheet" href="./style.css?v=family-sync-2">
+  <link rel="stylesheet" href="./style.css?v=family-sync-3">
   <script src="./menu.js?v=pepper-1" defer></script>
   <script src="./qrcode-generator.js?v=1.4.4" defer></script>
-  <script src="./order.js?v=family-sync-2" defer></script>
+  <script src="./order.js?v=family-sync-3" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -17,6 +17,20 @@
       <a href="./福樂菜單.jpg" target="_blank" rel="noopener">查看原始菜單</a>
     </div>
   </header>
+  <div class="wrap family-toolbar">
+    <div class="family-actions">
+      <a id="family-view-link" href="./?order=family">開啟家庭共用點餐</a>
+      <a id="personal-view-link" href="./" hidden>返回自己的點餐</a>
+    </div>
+    <div id="family-device-actions" hidden>
+      <button id="pair-family" type="button" aria-expanded="false" aria-controls="family-qr">手機連線 QR Code</button>
+      <button id="forget-family" type="button">登出此裝置</button>
+      <div id="family-qr" hidden>
+        <p>用家人的手機相機掃描。QR Code 含有點餐資料庫的存取權杖，請只當面出示。</p>
+      </div>
+      <p id="pair-status" role="status"></p>
+    </div>
+  </div>
   <main class="wrap layout">
     <section id="menu-panel" aria-label="菜單">
       <div class="restaurant-field">
@@ -59,11 +73,6 @@
         <div id="family-edit-actions" hidden>
           <button id="save-family" type="button" disabled>儲存到 GitHub</button>
           <button id="reload-family" type="button">讀取最新版</button>
-          <button id="pair-family" type="button" aria-expanded="false" aria-controls="family-qr">手機連線 QR Code</button>
-          <button id="forget-family" type="button">登出此裝置</button>
-          <div id="family-qr" hidden>
-            <p>用家人的手機相機掃描。QR Code 含有點餐資料庫的存取權杖，請只當面出示。</p>
-          </div>
         </div>
       </section>
       <p id="empty">選擇菜色後，明細會顯示在這裡。</p>
@@ -73,10 +82,6 @@
         <span>電話訂餐</span>
         <span>03-563-0025</span>
       </a>
-      <div class="family-actions">
-        <a id="family-view-link" href="./?order=family">開啟家庭共用點餐</a>
-        <a id="personal-view-link" href="./" hidden>返回自己的點餐</a>
-      </div>
     </aside>
   </main>
   <dialog id="order-dialog" aria-labelledby="order-title"></dialog>

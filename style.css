@@ -123,9 +123,11 @@ h3 { font-size: 1rem; margin: 0; }
 }
 
 
-.family-actions, #family-controls { flex: none; margin-top: 12px; }
-.family-actions a { color: var(--green); }
-#family-controls button {
+.family-toolbar { padding-top: 12px; }
+#family-controls { flex: none; margin-top: 12px; }
+.family-actions a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); }
+.family-actions a[hidden] { display: none; }
+#family-controls button, #family-device-actions button {
   min-height: 44px;
   margin-top: 8px;
   padding: 8px 12px;
@@ -140,5 +142,4 @@ h3 { font-size: 1rem; margin: 0; }
 
 #family-qr { margin-top: 12px; }
 #family-qr img { display: block; width: min(100%, 216px); height: auto; image-rendering: pixelated; }
-#order:has(#family-qr:not([hidden])) { overflow: auto; }
-#order:has(#family-qr:not([hidden])) #order-lines { flex: none; overflow: visible; }
+#pair-status:empty { margin: 0; }
