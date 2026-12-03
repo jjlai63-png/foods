@@ -137,3 +137,8 @@ h3 { font-size: 1rem; margin: 0; }
 #family-status { margin: 8px 0 0; }
 #family-status:empty { margin: 0; }
 #family-controls #save-family:not(:disabled) { background: var(--green); color: white; }
+
+#family-qr { margin-top: 12px; }
+#family-qr img { display: block; width: min(100%, 216px); height: auto; image-rendering: pixelated; }
+#order:has(#family-qr:not([hidden])) { overflow: auto; }
+#order:has(#family-qr:not([hidden])) #order-lines { flex: none; overflow: visible; }

@@ -10,10 +10,15 @@ const priceText = (price) => `NT$${price.toLocaleString("zh-TW")}`;
 const storageKey = "foods-fule-order-v1";
 const options = new Map();
 const familyView = new URLSearchParams(location.search).get("order") === "family";
+const familyTokenKey = "foods-family-connection-v1";
 const familyEndpoint = "https://api.github.com/repos/jjlai63-png/foods-data/contents/family-order.json";
 const familyForm = document.querySelector("#connect-family");
 const familySave = document.querySelector("#save-family");
 const familyReload = document.querySelector("#reload-family");
+const familyPair = document.querySelector("#pair-family");
+const familyForget = document.querySelector("#forget-family");
+const familyQR = document.querySelector("#family-qr");
+const familyEditActions = document.querySelector("#family-edit-actions");
 let familyToken = "";
 let familySha = "";
 let savedOrder = "";
@@ -187,6 +192,8 @@ function updateFamilyControls() {
   clearButton.disabled = !editable || !quantities.size;
   familySave.disabled = !editable || orderJSON() === savedOrder;
   familyReload.disabled = !editable;
+  familyPair.disabled = !editable;
+  familyForget.disabled = syncBusy;
   familyForm.querySelector("button").disabled = syncBusy;
 }
 
@@ -214,6 +221,11 @@ async function loadFamilyOrder(token, preserveDraft = false) {
     const bytes = Uint8Array.from(atob(file.content), (character) => character.charCodeAt(0));
     const remoteOrder = validateOrder(JSON.parse(new TextDecoder().decode(bytes)));
     familyToken = token;
+    try {
+      localStorage.setItem(familyTokenKey, token);
+    } catch {
+      // The connection can still be used in the current tab.
+    }
     if (!preserveDraft) {
       quantities = remoteOrder;
       familySha = file.sha;
@@ -221,7 +233,7 @@ async function loadFamilyOrder(token, preserveDraft = false) {
     }
     familyForm.hidden = true;
     document.querySelector("#family-token").value = "";
-    document.querySelector("#family-edit-actions").hidden = false;
+    familyEditActions.hidden = false;
     document.querySelector("#menu-panel").hidden = false;
     familyStatus.textContent = preserveDraft
       ? "已重新連線，未儲存的修改仍保留。"
@@ -236,6 +248,28 @@ async function loadFamilyOrder(token, preserveDraft = false) {
   } finally {
     syncBusy = false;
     updateFamilyControls();
+  }
+}
+
+function removeFamilyQR() {
+  familyQR.querySelector("img")?.remove();
+  familyQR.hidden = true;
+  familyPair.setAttribute("aria-expanded", "false");
+}
+
+function initialFamilyToken() {
+  const setupPrefix = "#connect=";
+  if (location.hash.startsWith(setupPrefix)) {
+    const token = location.hash.slice(setupPrefix.length);
+    history.replaceState(history.state, "", location.pathname + location.search);
+    if (/^github_pat_[A-Za-z0-9_]+$/.test(token)) return token;
+    familyStatus.textContent = "連線 QR Code 無效，請重新掃描。";
+    return "";
+  }
+  try {
+    return localStorage.getItem(familyTokenKey) || "";
+  } catch {
+    return "";
   }
 }
 
@@ -256,6 +290,48 @@ if (familyView) {
     if (orderJSON() === savedOrder || confirm("要放棄本機未儲存的修改，讀取 GitHub 最新版嗎？")) {
       loadFamilyOrder(familyToken);
     }
+  });
+  familyPair.addEventListener("click", () => {
+    if (!familyQR.hidden) {
+      removeFamilyQR();
+      return;
+    }
+    if (!/^github_pat_[A-Za-z0-9_]+$/.test(familyToken)) {
+      familyStatus.textContent = "請使用只授權 foods-data 的 Fine-grained 權杖產生 QR Code。";
+      return;
+    }
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set("order", "family");
+    url.hash = "connect=" + familyToken;
+    const qr = qrcode(0, "M");
+    qr.addData(url.href);
+    qr.make();
+    const image = element("img");
+    image.src = qr.createDataURL(4, 16);
+    image.alt = "家庭點餐手機連線 QR Code";
+    familyQR.prepend(image);
+    familyQR.hidden = false;
+    familyPair.setAttribute("aria-expanded", "true");
+  });
+  familyForget.addEventListener("click", () => {
+    if (orderJSON() !== savedOrder && !confirm("登出後會放棄未儲存的修改。要繼續嗎？")) return;
+    try {
+      localStorage.removeItem(familyTokenKey);
+    } catch {
+      familyStatus.textContent = "無法清除瀏覽器儲存的連線。";
+      return;
+    }
+    familyToken = "";
+    familySha = "";
+    savedOrder = "";
+    quantities.clear();
+    removeFamilyQR();
+    familyEditActions.hidden = true;
+    familyForm.hidden = false;
+    document.querySelector("#menu-panel").hidden = true;
+    renderOrder();
+    document.querySelector("#empty").hidden = true;
+    familyStatus.textContent = "已登出此裝置。";
   });
   familySave.addEventListener("click", async () => {
     if (familySave.disabled) return;
@@ -290,6 +366,8 @@ if (familyView) {
     }
   });
   updateFamilyControls();
+  const token = initialFamilyToken();
+  if (token) loadFamilyOrder(token);
 } else {
   renderDishes();
   renderOrder();
@@ -311,6 +389,7 @@ if (typeof orderDialog.showModal === "function") {
   });
   document.querySelector("#close-order").addEventListener("click", () => orderDialog.close());
   orderDialog.addEventListener("close", () => {
+    removeFamilyQR();
     orderParent.append(orderPanel);
     if (mobileLayout.matches) orderLink.focus({ preventScroll: true });
   });
