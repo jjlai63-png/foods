@@ -8,10 +8,12 @@ const orderLines = document.querySelector("#order-lines");
 const orderLink = document.querySelector(".mobile-order");
 const clearButton = document.querySelector("#clear");
 const priceText = (price) => `NT$${price.toLocaleString("zh-TW")}`;
-const options = new Map();
+const restaurantSelect = document.querySelector("#restaurant");
+const requestedRestaurant = new URLSearchParams(location.search).get("restaurant");
+let restaurantId = Object.hasOwn(restaurants, requestedRestaurant) ? requestedRestaurant : "fule";
+let options = orderOptions(restaurants[restaurantId].menu);
 const familyTokenKey = "foods-family-connection-v1";
 const familyEndpoint = "https://api.github.com/repos/jjlai63-png/foods-data";
-const familyOrderPath = "/contents/family-order.json";
 const orderDateFormat = new Intl.DateTimeFormat("zh-TW", {
   timeZone: "Asia/Taipei",
   year: "numeric",
@@ -60,18 +62,30 @@ function button(label, action, accessibleLabel) {
   return node;
 }
 
-for (const entries of Object.values(menu)) {
-  for (const [name, prices] of entries) {
+function orderOptions(dishesByCategory) {
+  const available = new Map();
+  for (const [name, prices] of Object.values(dishesByCategory).flat()) {
     const variants = typeof prices === "number" ? [["", prices]] : Object.entries(prices);
     for (const [size, price] of variants) {
-      options.set(JSON.stringify([name, size]), { name, size, price });
+      available.set(JSON.stringify([name, size]), { name, size, price });
     }
   }
+  return available;
 }
 
-function validateOrder(data) {
+function validateOrder(data, available) {
   return new Map([...new Map(data)].filter(([key, quantity]) =>
-    options.has(key) && Number.isSafeInteger(quantity) && quantity > 0));
+    available.has(key) && Number.isSafeInteger(quantity) && quantity > 0));
+}
+
+function renderRestaurant() {
+  const restaurant = restaurants[restaurantId];
+  restaurantSelect.value = restaurantId;
+  document.querySelector("#order-restaurant").textContent = restaurant.name;
+  document.querySelector("#menu-source").href = restaurant.source;
+  document.querySelector("#call-order").href = "tel:+886" + restaurant.phone.slice(1).replaceAll("-", "");
+  document.querySelector("#order-phone").textContent = restaurant.phone;
+  document.querySelector("#menu-price-note").hidden = restaurantId !== "chumei";
 }
 
 function changeQuantity(key, delta, focusAction) {
@@ -132,7 +146,8 @@ function renderOrder() {
 
 function renderDishes() {
   const query = search.value.trim().toLowerCase();
-  const entries = selectedCategory === "全部" ? Object.values(menu).flat() : menu[selectedCategory];
+  const currentMenu = restaurants[restaurantId].menu;
+  const entries = selectedCategory === "全部" ? Object.values(currentMenu).flat() : currentMenu[selectedCategory];
   const matching = entries.filter(([name]) => name.toLowerCase().includes(query)).map(([name, prices, note]) => {
     const variants = typeof prices === "number" ? [["", prices]] : Object.entries(prices);
     const portionPrices = variants.filter(([size]) => !size.startsWith("加")).map(([, price]) => price);
@@ -174,17 +189,30 @@ function renderDishes() {
   dishes.replaceChildren(section);
 }
 
-for (const category of ["全部", ...Object.keys(menu)]) {
-  const tab = button(category, () => {
-    selectedCategory = category;
-    for (const control of categories.children) {
-      control.setAttribute("aria-pressed", String(control === tab));
-    }
-    renderDishes();
-  });
-  tab.setAttribute("aria-pressed", String(category === selectedCategory));
-  categories.append(tab);
+function renderCategories() {
+  categories.replaceChildren();
+  for (const category of ["全部", ...Object.keys(restaurants[restaurantId].menu)]) {
+    const tab = button(category, () => {
+      selectedCategory = category;
+      for (const control of categories.children) {
+        control.setAttribute("aria-pressed", String(control === tab));
+      }
+      renderDishes();
+    });
+    tab.setAttribute("aria-pressed", String(category === selectedCategory));
+    categories.append(tab);
+  }
 }
+
+restaurantSelect.addEventListener("change", () => {
+  const next = restaurantSelect.value;
+  if (next === restaurantId || syncBusy) return;
+  if (orderJSON() !== savedOrder && !confirm("切換餐廳前，要放棄目前未儲存的修改嗎？")) {
+    restaurantSelect.value = restaurantId;
+    return;
+  }
+  loadFamilyOrder(familyToken, false, next);
+});
 
 search.addEventListener("input", renderDishes);
 priceSort.addEventListener("change", renderDishes);
@@ -225,16 +253,18 @@ async function familyRequest(token, path, method = "GET", data) {
   return response.json();
 }
 
-async function loadFamilyOrder(token, preserveDraft = false) {
+async function loadFamilyOrder(token, preserveDraft = false, nextRestaurantId = restaurantId) {
   stopFamilyScan();
   syncBusy = true;
   updateFamilyControls();
   familyStatus.textContent = "正在讀取 GitHub 點餐…";
   try {
-    const [commit] = await familyRequest(token, "/commits?sha=main&path=family-order.json&per_page=1");
-    const file = await familyRequest(token, familyOrderPath + "?ref=" + encodeURIComponent(commit.sha));
+    const nextRestaurant = restaurants[nextRestaurantId];
+    const [commit] = await familyRequest(token, "/commits?sha=main&per_page=1&path=" + nextRestaurant.orderFile);
+    const file = await familyRequest(token, "/contents/" + nextRestaurant.orderFile + "?ref=" + encodeURIComponent(commit.sha));
     const bytes = Uint8Array.from(atob(file.content), (character) => character.charCodeAt(0));
-    const remoteOrder = validateOrder(JSON.parse(new TextDecoder().decode(bytes)));
+    const nextOptions = nextRestaurantId === restaurantId ? options : orderOptions(nextRestaurant.menu);
+    const remoteOrder = validateOrder(JSON.parse(new TextDecoder().decode(bytes)), nextOptions);
     familyToken = token;
     try {
       localStorage.setItem(familyTokenKey, token);
@@ -242,6 +272,15 @@ async function loadFamilyOrder(token, preserveDraft = false) {
       // The connection can still be used in the current tab.
     }
     if (!preserveDraft) {
+      if (nextRestaurantId !== restaurantId) {
+        restaurantId = nextRestaurantId;
+        options = nextOptions;
+        selectedCategory = "全部";
+        search.value = "";
+        const url = new URL(location.href);
+        url.searchParams.set("restaurant", restaurantId);
+        history.replaceState(history.state, "", url);
+      }
       quantities = remoteOrder;
       familySha = file.sha;
       familySavedAt = commit.commit.committer.date;
@@ -256,9 +295,12 @@ async function loadFamilyOrder(token, preserveDraft = false) {
     familyStatus.textContent = preserveDraft
       ? "已重新連線，未儲存的修改仍保留。"
       : "已讀取家庭點餐。修改後請儲存到 GitHub。";
+    renderRestaurant();
+    renderCategories();
     renderDishes();
     renderOrder();
   } catch (error) {
+    restaurantSelect.value = restaurantId;
     familyStatus.textContent = [401, 403, 404].includes(error.status)
       ? "無法存取點餐資料，請確認權杖有效且有 foods-data 的 Contents 權限。"
       : "讀取失敗，請再試一次。";
@@ -455,7 +497,7 @@ familySave.addEventListener("click", async () => {
   try {
     const bytes = new TextEncoder().encode(draft + "\n");
     const content = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
-    const result = await familyRequest(familyToken, familyOrderPath, "PUT", {
+    const result = await familyRequest(familyToken, "/contents/" + restaurants[restaurantId].orderFile, "PUT", {
       message: "Update family dinner order",
       branch: "main",
       sha: familySha,
@@ -480,6 +522,7 @@ familySave.addEventListener("click", async () => {
     updateFamilyControls();
   }
 });
+renderRestaurant();
 updateFamilyControls();
 const token = initialFamilyToken();
 if (token) loadFamilyOrder(token);
