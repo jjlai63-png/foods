@@ -52,6 +52,24 @@ h3 { font-size: 1rem; margin: 0; }
 .stepper button { width: 40px; height: 44px; color: var(--green); background: #fff; border: 1px solid #a2b2a1; border-radius: 6px; }
 .total { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 .total strong { font-size: 1.55rem; }
+.call-order {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--green);
+  color: white;
+  text-decoration: none;
+  font-weight: 650;
+}
+.call-order:hover { background: #242f28; }
+.call-order span:last-child { font-variant-numeric: tabular-nums; }
 .mobile-order, #close-order { display: none; }
 .order-actions { display: flex; gap: 8px; }
 @media (max-width: 760px) {
