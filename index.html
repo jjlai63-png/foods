@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#242f28">
   <title>芬蘭之家晚餐系統</title>
-  <link rel="stylesheet" href="./style.css?v=family-scan-1">
+  <link rel="stylesheet" href="./style.css?v=family-only-1">
   <script src="./menu.js?v=pepper-1" defer></script>
   <script src="./qrcode-generator.js?v=1.4.4" defer></script>
-  <script src="./order.js?v=family-scan-1" defer></script>
+  <script src="./order.js?v=family-only-1" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -17,22 +17,16 @@
       <a href="./福樂菜單.jpg" target="_blank" rel="noopener">查看原始菜單</a>
     </div>
   </header>
-  <div class="wrap family-toolbar">
-    <div class="family-actions">
-      <a id="family-view-link" href="./?order=family">開啟家庭共用點餐</a>
-      <a id="personal-view-link" href="./" hidden>返回自己的點餐</a>
+  <div id="family-device-actions" class="wrap family-toolbar" hidden>
+    <button id="pair-family" type="button" aria-expanded="false" aria-controls="family-qr">手機連線 QR Code</button>
+    <button id="forget-family" type="button">登出此裝置</button>
+    <div id="family-qr" hidden>
+      <p>請家人開啟家庭共用點餐，點「開啟相機掃描」。QR Code 含有存取權杖，請只當面出示。</p>
     </div>
-    <div id="family-device-actions" hidden>
-      <button id="pair-family" type="button" aria-expanded="false" aria-controls="family-qr">手機連線 QR Code</button>
-      <button id="forget-family" type="button">登出此裝置</button>
-      <div id="family-qr" hidden>
-        <p>請家人開啟家庭共用點餐，點「開啟相機掃描」。QR Code 含有存取權杖，請只當面出示。</p>
-      </div>
-      <p id="pair-status" role="status"></p>
-    </div>
+    <p id="pair-status" role="status"></p>
   </div>
   <main class="wrap layout">
-    <section id="menu-panel" aria-label="菜單">
+    <section id="menu-panel" aria-label="菜單" hidden>
       <div class="restaurant-field">
         <label for="restaurant">選擇餐廳</label>
         <select id="restaurant">
@@ -57,13 +51,13 @@
     </section>
     <aside id="order" aria-labelledby="order-title">
       <div class="order-heading">
-        <h2 id="order-title" tabindex="-1">點餐明細</h2>
+        <h2 id="order-title" tabindex="-1">家庭點餐明細</h2>
         <div class="order-actions">
           <button id="clear" type="button" disabled>清空</button>
           <button id="close-order" type="button" autofocus>返回菜單</button>
         </div>
       </div>
-      <section id="family-controls" hidden>
+      <section id="family-controls">
         <form id="connect-family">
           <label for="family-token">GitHub 存取權杖</label>
           <input id="family-token" type="password" autocomplete="off" required>
@@ -80,7 +74,7 @@
           <button id="reload-family" type="button">讀取最新版</button>
         </div>
       </section>
-      <p id="empty">選擇菜色後，明細會顯示在這裡。</p>
+      <p id="empty" hidden>選擇菜色後，明細會顯示在這裡。</p>
       <ul id="order-lines"></ul>
       <div class="total"><span>合計</span><strong id="total" aria-live="polite">NT$0</strong></div>
       <a class="call-order" href="tel:+88635630025">
@@ -90,6 +84,6 @@
     </aside>
   </main>
   <dialog id="order-dialog" aria-labelledby="order-title"></dialog>
-  <a class="mobile-order" href="#order"><span>查看明細</span><strong id="mobile-total">NT$0</strong></a>
+  <a class="mobile-order" href="#order" hidden><span>查看明細</span><strong id="mobile-total">NT$0</strong></a>
 </body>
 </html>

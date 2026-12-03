@@ -17,6 +17,7 @@ button:disabled { cursor: default; opacity: .45; }
 .masthead-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-block: 32px; }
 h1 { margin: 4px 0 0; font-size: clamp(2rem, 7vw, 3.5rem); letter-spacing: .07em; }
 .masthead a { color: inherit; text-underline-offset: 4px; }
+.layout:has(#menu-panel[hidden]) { grid-template-columns: minmax(0, 500px); justify-content: center; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 36%); align-items: start; gap: 28px; padding-block: 26px 56px; }
 label { display: block; font-weight: 650; margin-bottom: 8px; }
 input, select { width: 100%; padding: 12px; border: 1px solid #a6aea3; border-radius: 8px; background: white; }
@@ -84,7 +85,7 @@ h3 { font-size: 1rem; margin: 0; }
   nav button, .order-actions button { min-height: 44px; }
   .stepper button { width: 44px; }
   #order { position: static; max-height: none; scroll-margin-top: 12px; }
-  .mobile-order {
+  .mobile-order:not([hidden]) {
     position: fixed;
     bottom: 0;
     inset-inline: 0;
@@ -125,8 +126,6 @@ h3 { font-size: 1rem; margin: 0; }
 
 .family-toolbar { padding-top: 12px; }
 #family-controls { flex: none; margin-top: 12px; }
-.family-actions a { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); }
-.family-actions a[hidden] { display: none; }
 #family-controls button, #family-device-actions button {
   min-height: 44px;
   margin-top: 8px;

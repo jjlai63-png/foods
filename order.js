@@ -5,11 +5,10 @@ const priceSort = document.querySelector("#price-sort");
 const categories = document.querySelector("#categories");
 const dishes = document.querySelector("#dishes");
 const orderLines = document.querySelector("#order-lines");
+const orderLink = document.querySelector(".mobile-order");
 const clearButton = document.querySelector("#clear");
 const priceText = (price) => `NT$${price.toLocaleString("zh-TW")}`;
-const storageKey = "foods-fule-order-v1";
 const options = new Map();
-const familyView = new URLSearchParams(location.search).get("order") === "family";
 const familyTokenKey = "foods-family-connection-v1";
 const familyEndpoint = "https://api.github.com/repos/jjlai63-png/foods-data/contents/family-order.json";
 const familyForm = document.querySelector("#connect-family");
@@ -64,14 +63,6 @@ function validateOrder(data) {
     options.has(key) && Number.isSafeInteger(quantity) && quantity > 0));
 }
 
-if (!familyView) {
-  try {
-    quantities = validateOrder(JSON.parse(localStorage.getItem(storageKey) || "[]"));
-  } catch {
-    // Ordering still works when browser storage is unavailable.
-  }
-}
-
 function changeQuantity(key, delta, focusAction) {
   const quantity = (quantities.get(key) || 0) + delta;
   if (quantity > 0) quantities.set(key, quantity);
@@ -115,15 +106,7 @@ function renderOrder() {
   clearButton.disabled = quantities.size === 0;
   document.querySelector("#total").textContent = priceText(total);
   document.querySelector("#mobile-total").textContent = priceText(total);
-  if (familyView) {
-    updateFamilyControls();
-    return;
-  }
-  try {
-    localStorage.setItem(storageKey, JSON.stringify([...quantities]));
-  } catch {
-    // The current order remains available in this tab.
-  }
+  updateFamilyControls();
 }
 
 function renderDishes() {
@@ -245,6 +228,7 @@ async function loadFamilyOrder(token, preserveDraft = false) {
     document.querySelector("#family-token").value = "";
     familyEditActions.hidden = false;
     familyDeviceActions.hidden = false;
+    orderLink.hidden = false;
     document.querySelector("#menu-panel").hidden = false;
     familyStatus.textContent = preserveDraft
       ? "已重新連線，未儲存的修改仍保留。"
@@ -288,7 +272,7 @@ function tokenFromQR(text) {
     const url = new URL(text);
     const pagePath = (path) => path.replace(/index\.html$/, "").replace(/\/?$/, "/");
     if (url.origin !== location.origin || pagePath(url.pathname) !== pagePath(location.pathname) ||
-        url.searchParams.get("order") !== "family" || !url.hash.startsWith(setupPrefix)) return "";
+        !url.hash.startsWith(setupPrefix)) return "";
     const token = url.hash.slice(setupPrefix.length);
     return tokenPattern.test(token) ? token : "";
   } catch {
@@ -377,119 +361,106 @@ async function startFamilyScan() {
   }
 }
 
-if (familyView) {
-  document.querySelector("#family-controls").hidden = false;
-  document.querySelector("#menu-panel").hidden = true;
-  document.querySelector("#empty").hidden = true;
-  document.querySelector("#family-view-link").hidden = true;
-  document.querySelector("#personal-view-link").hidden = false;
-  document.querySelector("#order-title").textContent = "家庭點餐明細";
-
-  familyForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const token = document.querySelector("#family-token").value.trim();
-    connectWithToken(token);
-  });
-  scanButton.addEventListener("click", startFamilyScan);
-  document.querySelector("#stop-family-scan").addEventListener("click", () => {
-    stopFamilyScan();
-    familyStatus.textContent = "已關閉相機。";
-    scanButton.focus();
-  });
-  window.addEventListener("pagehide", stopFamilyScan);
-  familyReload.addEventListener("click", () => {
-    if (orderJSON() === savedOrder || confirm("要放棄本機未儲存的修改，讀取 GitHub 最新版嗎？")) {
-      loadFamilyOrder(familyToken);
-    }
-  });
-  familyPair.addEventListener("click", () => {
-    familyPairStatus.textContent = "";
-    if (!familyQR.hidden) {
-      removeFamilyQR();
-      return;
-    }
-    if (!tokenPattern.test(familyToken)) {
-      familyPairStatus.textContent = "請使用只授權 foods-data 的 Fine-grained 權杖產生 QR Code。";
-      return;
-    }
-    const url = new URL(location.pathname, location.origin);
-    url.searchParams.set("order", "family");
-    url.hash = setupPrefix + familyToken;
-    const qr = qrcode(0, "M");
-    qr.addData(url.href);
-    qr.make();
-    const image = element("img");
-    image.src = qr.createDataURL(4, 16);
-    image.alt = "家庭點餐手機連線 QR Code";
-    familyQR.prepend(image);
-    familyQR.hidden = false;
-    familyPair.setAttribute("aria-expanded", "true");
-  });
-  familyForget.addEventListener("click", () => {
-    if (orderJSON() !== savedOrder && !confirm("登出後會放棄未儲存的修改。要繼續嗎？")) return;
-    try {
-      localStorage.removeItem(familyTokenKey);
-    } catch {
-      familyPairStatus.textContent = "無法清除瀏覽器儲存的連線。";
-      return;
-    }
-    familyToken = "";
-    familySha = "";
-    savedOrder = "";
-    quantities.clear();
+familyForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const token = document.querySelector("#family-token").value.trim();
+  connectWithToken(token);
+});
+scanButton.addEventListener("click", startFamilyScan);
+document.querySelector("#stop-family-scan").addEventListener("click", () => {
+  stopFamilyScan();
+  familyStatus.textContent = "已關閉相機。";
+  scanButton.focus();
+});
+window.addEventListener("pagehide", stopFamilyScan);
+familyReload.addEventListener("click", () => {
+  if (orderJSON() === savedOrder || confirm("要放棄本機未儲存的修改，讀取 GitHub 最新版嗎？")) {
+    loadFamilyOrder(familyToken);
+  }
+});
+familyPair.addEventListener("click", () => {
+  familyPairStatus.textContent = "";
+  if (!familyQR.hidden) {
     removeFamilyQR();
-    familyEditActions.hidden = true;
-    familyDeviceActions.hidden = true;
-    familyForm.hidden = false;
-    document.querySelector("#menu-panel").hidden = true;
-    renderOrder();
-    document.querySelector("#empty").hidden = true;
-    familyStatus.textContent = "已登出此裝置。";
-  });
-  familySave.addEventListener("click", async () => {
-    if (familySave.disabled) return;
-    const draft = orderJSON();
-    syncBusy = true;
-    updateFamilyControls();
-    familyStatus.textContent = "正在儲存到 GitHub…";
-    try {
-      const bytes = new TextEncoder().encode(draft + "\n");
-      const content = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
-      const result = await familyRequest(familyToken, "PUT", {
-        message: "Update family dinner order",
-        branch: "main",
-        sha: familySha,
-        content,
-      });
-      familySha = result.content.sha;
-      savedOrder = draft;
-      familyStatus.textContent = "已儲存。家人可按「讀取最新版」查看。";
-    } catch (error) {
-      if ([409, 422].includes(error.status)) {
-        familyStatus.textContent = "GitHub 上的點餐可能已被更新。請確認目前的修改，再讀取最新版。";
-      } else if ([401, 403, 404].includes(error.status)) {
-        familyStatus.textContent = "儲存失敗，請確認權杖有 foods-data 的 Contents 寫入權限。";
-        familyForm.hidden = false;
-      } else {
-        familyStatus.textContent = "儲存失敗，點餐修改還在，可再試一次。";
-      }
-    } finally {
-      syncBusy = false;
-      updateFamilyControls();
-    }
-  });
-  updateFamilyControls();
-  const token = initialFamilyToken();
-  if (token) loadFamilyOrder(token);
-} else {
-  renderDishes();
+    return;
+  }
+  if (!tokenPattern.test(familyToken)) {
+    familyPairStatus.textContent = "請使用只授權 foods-data 的 Fine-grained 權杖產生 QR Code。";
+    return;
+  }
+  const url = new URL(location.pathname, location.origin);
+  url.hash = setupPrefix + familyToken;
+  const qr = qrcode(0, "M");
+  qr.addData(url.href);
+  qr.make();
+  const image = element("img");
+  image.src = qr.createDataURL(4, 16);
+  image.alt = "家庭點餐手機連線 QR Code";
+  familyQR.prepend(image);
+  familyQR.hidden = false;
+  familyPair.setAttribute("aria-expanded", "true");
+});
+familyForget.addEventListener("click", () => {
+  if (orderJSON() !== savedOrder && !confirm("登出後會放棄未儲存的修改。要繼續嗎？")) return;
+  try {
+    localStorage.removeItem(familyTokenKey);
+  } catch {
+    familyPairStatus.textContent = "無法清除瀏覽器儲存的連線。";
+    return;
+  }
+  familyToken = "";
+  familySha = "";
+  savedOrder = "";
+  quantities.clear();
+  removeFamilyQR();
+  familyEditActions.hidden = true;
+  familyDeviceActions.hidden = true;
+  orderLink.hidden = true;
+  familyForm.hidden = false;
+  document.querySelector("#menu-panel").hidden = true;
   renderOrder();
-}
+  document.querySelector("#empty").hidden = true;
+  familyStatus.textContent = "已登出此裝置。";
+});
+familySave.addEventListener("click", async () => {
+  if (familySave.disabled) return;
+  const draft = orderJSON();
+  syncBusy = true;
+  updateFamilyControls();
+  familyStatus.textContent = "正在儲存到 GitHub…";
+  try {
+    const bytes = new TextEncoder().encode(draft + "\n");
+    const content = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+    const result = await familyRequest(familyToken, "PUT", {
+      message: "Update family dinner order",
+      branch: "main",
+      sha: familySha,
+      content,
+    });
+    familySha = result.content.sha;
+    savedOrder = draft;
+    familyStatus.textContent = "已儲存。家人可按「讀取最新版」查看。";
+  } catch (error) {
+    if ([409, 422].includes(error.status)) {
+      familyStatus.textContent = "GitHub 上的點餐可能已被更新。請確認目前的修改，再讀取最新版。";
+    } else if ([401, 403, 404].includes(error.status)) {
+      familyStatus.textContent = "儲存失敗，請確認權杖有 foods-data 的 Contents 寫入權限。";
+      familyForm.hidden = false;
+    } else {
+      familyStatus.textContent = "儲存失敗，點餐修改還在，可再試一次。";
+    }
+  } finally {
+    syncBusy = false;
+    updateFamilyControls();
+  }
+});
+updateFamilyControls();
+const token = initialFamilyToken();
+if (token) loadFamilyOrder(token);
 
 // Move the same order panel into the mobile dialog so quantities and focus stay in sync.
 const orderPanel = document.querySelector("#order");
 const orderDialog = document.querySelector("#order-dialog");
-const orderLink = document.querySelector(".mobile-order");
 const mobileLayout = matchMedia("(max-width: 760px)");
 const orderParent = orderPanel.parentElement;
 
