@@ -101,8 +101,17 @@ function renderDishes() {
       if (!name.toLowerCase().includes(query)) continue;
       const dish = element("article", "dish");
       const description = element("div");
-      description.append(element("h3", "", name));
-      if (note) description.append(element("p", "note", note));
+      const title = element("h3", "", name);
+      const notes = note ? note.split("・") : [];
+      if (notes.includes("辣味")) {
+        const pepper = element("span", "spicy-icon", "🌶️");
+        pepper.setAttribute("role", "img");
+        pepper.setAttribute("aria-label", "辣味");
+        title.append(pepper);
+      }
+      description.append(title);
+      const otherNotes = notes.filter((label) => label !== "辣味").join("・");
+      if (otherNotes) description.append(element("p", "note", otherNotes));
       const choices = element("div", "choices");
       const variants = typeof prices === "number" ? [["", prices]] : Object.entries(prices);
       for (const [size, price] of variants) {

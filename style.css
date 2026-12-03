@@ -37,6 +37,7 @@ h2 { font-size: 1.3rem; margin: 0; }
 .menu-group h2 { padding-bottom: 8px; border-bottom: 2px solid var(--green); }
 .dish { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 11px 4px; border-bottom: 1px solid var(--line); }
 h3 { font-size: 1rem; margin: 0; }
+.spicy-icon { margin-inline-start: .35em; font-size: .875em; }
 .note { font-size: .875rem; color: #505e51; margin: 3px 0 0; }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .choices button { min-height: 44px; border: 1px solid #a2b2a1; border-radius: 7px; background: #e8efe5; color: #234630; padding: 6px 9px; }
