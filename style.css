@@ -143,3 +143,12 @@ h3 { font-size: 1rem; margin: 0; }
 #family-qr { margin-top: 12px; }
 #family-qr img { display: block; width: min(100%, 216px); height: auto; image-rendering: pixelated; }
 #pair-status:empty { margin: 0; }
+
+#family-scanner { margin-top: 12px; }
+#family-camera {
+  display: block;
+  width: min(100%, 340px);
+  max-height: 35dvh;
+  background: #242f28;
+  border-radius: 8px;
+}

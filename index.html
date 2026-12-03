@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#242f28">
   <title>芬蘭之家晚餐系統</title>
-  <link rel="stylesheet" href="./style.css?v=family-sync-3">
+  <link rel="stylesheet" href="./style.css?v=family-scan-1">
   <script src="./menu.js?v=pepper-1" defer></script>
   <script src="./qrcode-generator.js?v=1.4.4" defer></script>
-  <script src="./order.js?v=family-sync-3" defer></script>
+  <script src="./order.js?v=family-scan-1" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -26,7 +26,7 @@
       <button id="pair-family" type="button" aria-expanded="false" aria-controls="family-qr">手機連線 QR Code</button>
       <button id="forget-family" type="button">登出此裝置</button>
       <div id="family-qr" hidden>
-        <p>用家人的手機相機掃描。QR Code 含有點餐資料庫的存取權杖，請只當面出示。</p>
+        <p>請家人開啟家庭共用點餐，點「開啟相機掃描」。QR Code 含有存取權杖，請只當面出示。</p>
       </div>
       <p id="pair-status" role="status"></p>
     </div>
@@ -68,6 +68,11 @@
           <label for="family-token">GitHub 存取權杖</label>
           <input id="family-token" type="password" autocomplete="off" required>
           <button type="submit">連線並記住</button>
+          <button id="scan-family" type="button" aria-expanded="false" aria-controls="family-scanner">開啟相機掃描</button>
+          <div id="family-scanner" hidden>
+            <video id="family-camera" playsinline muted aria-label="QR Code 掃描預覽"></video>
+            <button id="stop-family-scan" type="button">關閉相機</button>
+          </div>
         </form>
         <p id="family-status" role="status"></p>
         <div id="family-edit-actions" hidden>

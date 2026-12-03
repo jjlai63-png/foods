@@ -13,6 +13,12 @@ const familyView = new URLSearchParams(location.search).get("order") === "family
 const familyTokenKey = "foods-family-connection-v1";
 const familyEndpoint = "https://api.github.com/repos/jjlai63-png/foods-data/contents/family-order.json";
 const familyForm = document.querySelector("#connect-family");
+const scanButton = document.querySelector("#scan-family");
+const scanPanel = document.querySelector("#family-scanner");
+const cameraPreview = document.querySelector("#family-camera");
+const tokenPattern = /^github_pat_[A-Za-z0-9_]+$/;
+const setupPrefix = "#connect=";
+let cameraScan = null;
 const familySave = document.querySelector("#save-family");
 const familyReload = document.querySelector("#reload-family");
 const familyPair = document.querySelector("#pair-family");
@@ -196,7 +202,8 @@ function updateFamilyControls() {
   familyReload.disabled = !editable;
   familyPair.disabled = !editable;
   familyForget.disabled = syncBusy;
-  familyForm.querySelector("button").disabled = syncBusy;
+  familyForm.querySelector('button[type="submit"]').disabled = syncBusy;
+  scanButton.disabled = syncBusy || Boolean(cameraScan);
 }
 
 async function familyRequest(token, method, data) {
@@ -215,6 +222,7 @@ async function familyRequest(token, method, data) {
 }
 
 async function loadFamilyOrder(token, preserveDraft = false) {
+  stopFamilyScan();
   syncBusy = true;
   updateFamilyControls();
   familyStatus.textContent = "正在讀取 GitHub 點餐…";
@@ -261,11 +269,10 @@ function removeFamilyQR() {
 }
 
 function initialFamilyToken() {
-  const setupPrefix = "#connect=";
   if (location.hash.startsWith(setupPrefix)) {
     const token = location.hash.slice(setupPrefix.length);
     history.replaceState(history.state, "", location.pathname + location.search);
-    if (/^github_pat_[A-Za-z0-9_]+$/.test(token)) return token;
+    if (tokenPattern.test(token)) return token;
     familyStatus.textContent = "連線 QR Code 無效，請重新掃描。";
     return "";
   }
@@ -273,6 +280,100 @@ function initialFamilyToken() {
     return localStorage.getItem(familyTokenKey) || "";
   } catch {
     return "";
+  }
+}
+
+function tokenFromQR(text) {
+  try {
+    const url = new URL(text);
+    const pagePath = (path) => path.replace(/index\.html$/, "").replace(/\/?$/, "/");
+    if (url.origin !== location.origin || pagePath(url.pathname) !== pagePath(location.pathname) ||
+        url.searchParams.get("order") !== "family" || !url.hash.startsWith(setupPrefix)) return "";
+    const token = url.hash.slice(setupPrefix.length);
+    return tokenPattern.test(token) ? token : "";
+  } catch {
+    return "";
+  }
+}
+
+function stopFamilyScan() {
+  if (!cameraScan) return;
+  clearTimeout(cameraScan.timer);
+  cameraScan.stream?.getTracks().forEach((track) => track.stop());
+  cameraScan = null;
+  cameraPreview.srcObject = null;
+  scanPanel.hidden = true;
+  scanButton.setAttribute("aria-expanded", "false");
+  updateFamilyControls();
+}
+
+function connectWithToken(token) {
+  if (!token || syncBusy) return;
+  loadFamilyOrder(token, Boolean(familySha) && orderJSON() !== savedOrder);
+}
+
+async function startFamilyScan() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    familyStatus.textContent = "這個瀏覽器無法使用相機。請改用手機相機掃描配對碼，或手動輸入權杖。";
+    return;
+  }
+
+  const scan = {};
+  cameraScan = scan;
+  updateFamilyControls();
+  scanPanel.hidden = false;
+  scanButton.setAttribute("aria-expanded", "true");
+  familyStatus.textContent = "正在開啟相機…";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" } },
+    });
+    if (cameraScan !== scan) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    scan.stream = stream;
+    cameraPreview.srcObject = stream;
+    await cameraPreview.play();
+    await import("./jsqr.js?v=1.4.0");
+    if (cameraScan !== scan) return;
+
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    familyStatus.textContent = "請將家庭點餐的 QR Code 對準相機。";
+
+    function readFrame() {
+      if (cameraScan !== scan) return;
+      if (cameraPreview.videoWidth && cameraPreview.videoHeight) {
+        const width = Math.min(480, cameraPreview.videoWidth);
+        const height = Math.round(cameraPreview.videoHeight * width / cameraPreview.videoWidth);
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        context.drawImage(cameraPreview, 0, 0, canvas.width, canvas.height);
+        const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+        const qr = globalThis.jsQR(frame.data, frame.width, frame.height, { inversionAttempts: "dontInvert" });
+        if (qr) {
+          const token = tokenFromQR(qr.data);
+          if (token) {
+            connectWithToken(token);
+            return;
+          }
+          familyStatus.textContent = "這不是家庭點餐配對碼，請掃描另一台裝置顯示的 QR Code。";
+        }
+      }
+      scan.timer = setTimeout(readFrame, 120);
+    }
+
+    readFrame();
+  } catch (error) {
+    if (cameraScan !== scan) return;
+    stopFamilyScan();
+    familyStatus.textContent = error.name === "NotAllowedError"
+      ? "相機權限未開啟。請在瀏覽器允許相機，再試一次。"
+      : "無法開啟掃描。請改用手機相機掃描配對碼，或手動輸入權杖。";
   }
 }
 
@@ -287,8 +388,15 @@ if (familyView) {
   familyForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const token = document.querySelector("#family-token").value.trim();
-    if (token && !syncBusy) loadFamilyOrder(token, Boolean(familySha) && orderJSON() !== savedOrder);
+    connectWithToken(token);
   });
+  scanButton.addEventListener("click", startFamilyScan);
+  document.querySelector("#stop-family-scan").addEventListener("click", () => {
+    stopFamilyScan();
+    familyStatus.textContent = "已關閉相機。";
+    scanButton.focus();
+  });
+  window.addEventListener("pagehide", stopFamilyScan);
   familyReload.addEventListener("click", () => {
     if (orderJSON() === savedOrder || confirm("要放棄本機未儲存的修改，讀取 GitHub 最新版嗎？")) {
       loadFamilyOrder(familyToken);
@@ -300,13 +408,13 @@ if (familyView) {
       removeFamilyQR();
       return;
     }
-    if (!/^github_pat_[A-Za-z0-9_]+$/.test(familyToken)) {
+    if (!tokenPattern.test(familyToken)) {
       familyPairStatus.textContent = "請使用只授權 foods-data 的 Fine-grained 權杖產生 QR Code。";
       return;
     }
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set("order", "family");
-    url.hash = "connect=" + familyToken;
+    url.hash = setupPrefix + familyToken;
     const qr = qrcode(0, "M");
     qr.addData(url.href);
     qr.make();
@@ -394,6 +502,7 @@ if (typeof orderDialog.showModal === "function") {
   });
   document.querySelector("#close-order").addEventListener("click", () => orderDialog.close());
   orderDialog.addEventListener("close", () => {
+    stopFamilyScan();
     orderParent.append(orderPanel);
     if (mobileLayout.matches) orderLink.focus({ preventScroll: true });
   });
