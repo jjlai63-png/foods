@@ -45,6 +45,10 @@ h3 { font-size: 1rem; margin: 0; }
 .choices button { min-height: 44px; border: 1px solid #a2b2a1; border-radius: 7px; background: #e8efe5; color: #234630; padding: 6px 9px; }
 .choices button:hover { background: #d3e4d0; }
 #order { position: sticky; top: 16px; background: white; border-radius: 12px; border: 1px solid var(--line); padding: 16px; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+.order-metadata { display: grid; gap: 4px; margin: 12px 0 0; }
+.order-metadata div { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.order-metadata dt { color: #505e51; }
+.order-metadata dd { margin: 0; font-weight: 650; }
 .order-heading, .total { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #order-lines { list-style: none; padding: 0; margin: 0; overflow: auto; }
 .order-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }

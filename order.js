@@ -10,7 +10,17 @@ const clearButton = document.querySelector("#clear");
 const priceText = (price) => `NT$${price.toLocaleString("zh-TW")}`;
 const options = new Map();
 const familyTokenKey = "foods-family-connection-v1";
-const familyEndpoint = "https://api.github.com/repos/jjlai63-png/foods-data/contents/family-order.json";
+const familyEndpoint = "https://api.github.com/repos/jjlai63-png/foods-data";
+const familyOrderPath = "/contents/family-order.json";
+const orderDateFormat = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: "Asia/Taipei",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 const familyForm = document.querySelector("#connect-family");
 const scanButton = document.querySelector("#scan-family");
 const scanPanel = document.querySelector("#family-scanner");
@@ -28,6 +38,7 @@ const familyDeviceActions = document.querySelector("#family-device-actions");
 const familyPairStatus = document.querySelector("#pair-status");
 let familyToken = "";
 let familySha = "";
+let familySavedAt = "";
 let savedOrder = "";
 let syncBusy = false;
 const familyStatus = document.querySelector("#family-status");
@@ -76,7 +87,17 @@ function changeQuantity(key, delta, focusAction) {
   }
 }
 
+function renderOrderTime() {
+  const time = document.querySelector("#order-time");
+  const available = Boolean(familySavedAt);
+  time.hidden = !available;
+  document.querySelector("#order-time-empty").hidden = available;
+  time.dateTime = familySavedAt;
+  time.textContent = available ? orderDateFormat.format(new Date(familySavedAt)) : "";
+}
+
 function renderOrder() {
+  renderOrderTime();
   const rows = [];
   let total = 0;
   for (const [key, quantity] of quantities) {
@@ -189,8 +210,8 @@ function updateFamilyControls() {
   scanButton.disabled = syncBusy || Boolean(cameraScan);
 }
 
-async function familyRequest(token, method, data) {
-  const response = await fetch(method === "GET" ? familyEndpoint + "?ref=main" : familyEndpoint, {
+async function familyRequest(token, path, method = "GET", data) {
+  const response = await fetch(familyEndpoint + path, {
     method,
     cache: "no-store",
     headers: {
@@ -210,7 +231,8 @@ async function loadFamilyOrder(token, preserveDraft = false) {
   updateFamilyControls();
   familyStatus.textContent = "正在讀取 GitHub 點餐…";
   try {
-    const file = await familyRequest(token, "GET");
+    const [commit] = await familyRequest(token, "/commits?sha=main&path=family-order.json&per_page=1");
+    const file = await familyRequest(token, familyOrderPath + "?ref=" + encodeURIComponent(commit.sha));
     const bytes = Uint8Array.from(atob(file.content), (character) => character.charCodeAt(0));
     const remoteOrder = validateOrder(JSON.parse(new TextDecoder().decode(bytes)));
     familyToken = token;
@@ -222,6 +244,7 @@ async function loadFamilyOrder(token, preserveDraft = false) {
     if (!preserveDraft) {
       quantities = remoteOrder;
       familySha = file.sha;
+      familySavedAt = commit.commit.committer.date;
       savedOrder = orderJSON();
     }
     familyForm.hidden = true;
@@ -410,6 +433,7 @@ familyForget.addEventListener("click", () => {
   }
   familyToken = "";
   familySha = "";
+  familySavedAt = "";
   savedOrder = "";
   quantities.clear();
   removeFamilyQR();
@@ -431,14 +455,16 @@ familySave.addEventListener("click", async () => {
   try {
     const bytes = new TextEncoder().encode(draft + "\n");
     const content = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
-    const result = await familyRequest(familyToken, "PUT", {
+    const result = await familyRequest(familyToken, familyOrderPath, "PUT", {
       message: "Update family dinner order",
       branch: "main",
       sha: familySha,
       content,
     });
     familySha = result.content.sha;
+    familySavedAt = result.commit.committer.date;
     savedOrder = draft;
+    renderOrderTime();
     familyStatus.textContent = "已儲存。家人可按「讀取最新版」查看。";
   } catch (error) {
     if ([409, 422].includes(error.status)) {
