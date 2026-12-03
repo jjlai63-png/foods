@@ -138,3 +138,28 @@ clearButton.addEventListener("click", () => {
 });
 renderDishes();
 renderOrder();
+
+
+// Move the same order panel into the mobile dialog so quantities and focus stay in sync.
+const orderPanel = document.querySelector("#order");
+const orderDialog = document.querySelector("#order-dialog");
+const orderLink = document.querySelector(".mobile-order");
+const mobileLayout = matchMedia("(max-width: 760px)");
+const orderParent = orderPanel.parentElement;
+
+if (typeof orderDialog.showModal === "function") {
+  orderLink.setAttribute("aria-haspopup", "dialog");
+  orderLink.addEventListener("click", (event) => {
+    event.preventDefault();
+    orderDialog.append(orderPanel);
+    orderDialog.showModal();
+  });
+  document.querySelector("#close-order").addEventListener("click", () => orderDialog.close());
+  orderDialog.addEventListener("close", () => {
+    orderParent.append(orderPanel);
+    if (mobileLayout.matches) orderLink.focus({ preventScroll: true });
+  });
+  mobileLayout.addEventListener("change", () => {
+    if (!mobileLayout.matches && orderDialog.open) orderDialog.close();
+  });
+}

@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#242f28">
   <title>芬蘭之家晚餐系統</title>
   <link rel="stylesheet" href="./style.css">
@@ -32,13 +32,17 @@
     <aside id="order" aria-labelledby="order-title">
       <div class="order-heading">
         <h2 id="order-title" tabindex="-1">點餐明細</h2>
-        <button id="clear" type="button" disabled>清空</button>
+        <div class="order-actions">
+          <button id="clear" type="button" disabled>清空</button>
+          <button id="close-order" type="button" autofocus>返回菜單</button>
+        </div>
       </div>
       <p id="empty">選擇菜色後，明細會顯示在這裡。</p>
       <ul id="order-lines"></ul>
       <div class="total"><span>合計</span><strong id="total" aria-live="polite">NT$0</strong></div>
     </aside>
   </main>
+  <dialog id="order-dialog" aria-labelledby="order-title"></dialog>
   <a class="mobile-order" href="#order"><span>查看明細</span><strong id="mobile-total">NT$0</strong></a>
 </body>
 </html>
